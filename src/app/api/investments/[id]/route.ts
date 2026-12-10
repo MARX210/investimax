@@ -1,61 +1,52 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import type { Investment } from '@/lib/types';
+import { idSchema, investmentSchema, parseBody } from '@/lib/validation';
 
-// UPDATE an investment
-export async function PUT(req: Request, { params }: { params: { id: string } }) {
-  const user = await getSession();
-  if (!user) {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
+type Context = { params: Promise<{ id: string }> };
 
-  const { id } = params;
-
+// PUT: atualiza um investimento do próprio usuário
+export async function PUT(req: Request, { params }: Context) {
   try {
-    const body: Omit<Investment, 'id'> = await req.json();
-    const { type, amount, yieldRate, yieldPeriod, startDate, maturityDate } = body;
+    const user = await getSession();
+    if (!user) return new NextResponse('Unauthorized', { status: 401 });
 
-     if (!type || amount === undefined || yieldRate === undefined || !startDate || !yieldPeriod) {
-        return new NextResponse('Missing required fields', { status: 400 });
-    }
-    
-    const { rows: updatedInvestment } = await db.query(
-      'UPDATE investments SET type = $1, amount = $2, yield_rate = $3, yield_period = $4, start_date = $5, maturity_date = $6 WHERE id = $7 AND user_id = $8 RETURNING *',
-      [type, amount, yieldRate, yieldPeriod, startDate, maturityDate || null, id, user.id]
+    const { id } = await params;
+    if (!idSchema.safeParse(id).success) return new NextResponse('Not found', { status: 404 });
+
+    const parsed = await parseBody(req, investmentSchema);
+    if ('error' in parsed) return parsed.error;
+    const inv = parsed.data;
+
+    const { rows } = await db.query(
+      `UPDATE investments
+          SET type = $1, amount = $2, yield_rate = $3, yield_period = $4, start_date = $5, maturity_date = $6
+        WHERE id = $7 AND user_id = $8
+      RETURNING id, type, amount, yield_rate, yield_period, start_date, maturity_date`,
+      [inv.type, inv.amount, inv.yieldRate, inv.yieldPeriod, inv.startDate, inv.maturityDate ?? null, id, user.id]
     );
 
-    if (updatedInvestment.length === 0) {
-      return new NextResponse('Investment not found or user not authorized', { status: 404 });
-    }
-
-    return NextResponse.json(updatedInvestment[0]);
+    if (rows.length === 0) return new NextResponse('Not found', { status: 404 });
+    return NextResponse.json(rows[0]);
   } catch (error) {
     console.error('[INVESTMENT_PUT]', error);
     return new NextResponse('Internal Server Error', { status: 500 });
   }
 }
 
-// DELETE an investment
-export async function DELETE(req: Request, { params }: { params: { id: string } }) {
-  const user = await getSession();
-  if (!user) {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
-
-  const { id } = params;
-
+// DELETE: remove um investimento do próprio usuário
+export async function DELETE(_req: Request, { params }: Context) {
   try {
-    const result = await db.query(
-      'DELETE FROM investments WHERE id = $1 AND user_id = $2',
-      [id, user.id]
-    );
+    const user = await getSession();
+    if (!user) return new NextResponse('Unauthorized', { status: 401 });
 
-    if (result.rowCount === 0) {
-      return new NextResponse('Investment not found or user not authorized', { status: 404 });
-    }
+    const { id } = await params;
+    if (!idSchema.safeParse(id).success) return new NextResponse('Not found', { status: 404 });
 
-    return new NextResponse(null, { status: 204 }); // No Content
+    const result = await db.query('DELETE FROM investments WHERE id = $1 AND user_id = $2', [id, user.id]);
+    if (result.rowCount === 0) return new NextResponse('Not found', { status: 404 });
+
+    return new NextResponse(null, { status: 204 });
   } catch (error) {
     console.error('[INVESTMENT_DELETE]', error);
     return new NextResponse('Internal Server Error', { status: 500 });

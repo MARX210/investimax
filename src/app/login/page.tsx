@@ -50,7 +50,6 @@ export default function LoginPage() {
     if (success) {
       router.push('/');
     } else {
-      alert('Credenciais inválidas!');
       setIsLoggingIn(false);
     }
   };
@@ -203,6 +202,9 @@ export default function LoginPage() {
                         value={registerPassword} 
                         onChange={(e) => setRegisterPassword(e.target.value)} 
                         required 
+                        minLength={8}
+                        maxLength={72}
+                        autoComplete="new-password"
                         disabled={isRegistering}
                       />
                       <button
@@ -214,6 +216,7 @@ export default function LoginPage() {
                         {showRegisterPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
+                    <p className="text-xs text-foreground/70">Mínimo de 8 caracteres.</p>
                   </div>
                 </CardContent>
                 <CardFooter>

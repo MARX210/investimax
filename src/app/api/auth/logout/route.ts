@@ -1,14 +1,8 @@
-
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { destroySession } from '@/lib/auth';
 
-export async function GET() {
-  try {
-    const cookieStore = await cookies();
-    cookieStore.delete('session');
-    return NextResponse.json({ message: 'Logged out successfully' });
-  } catch (error) {
-    console.error('[LOGOUT_GET]', error);
-    return new NextResponse('Internal Server Error', { status: 500 });
-  }
+// POST (e não GET) para que um simples link ou <img> em outro site não deslogue o usuário.
+export async function POST() {
+  await destroySession();
+  return NextResponse.json({ message: 'Logged out successfully' });
 }

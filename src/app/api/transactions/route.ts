@@ -1,18 +1,17 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import type { Transaction } from '@/lib/types';
+import { parseBody, transactionSchema } from '@/lib/validation';
 
-// GET all transactions for the logged-in user
+// GET: todas as transações do usuário logado
 export async function GET() {
-  const user = await getSession();
-  if (!user) {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
-
   try {
+    const user = await getSession();
+    if (!user) return new NextResponse('Unauthorized', { status: 401 });
+
     const { rows } = await db.query(
-      'SELECT * FROM transactions WHERE user_id = $1 ORDER BY date DESC',
+      `SELECT id, type, amount, description, category, date, payment_method, is_recurring
+         FROM transactions WHERE user_id = $1 ORDER BY date DESC`,
       [user.id]
     );
     return NextResponse.json(rows);
@@ -22,30 +21,24 @@ export async function GET() {
   }
 }
 
-// POST a new transaction for the logged-in user
+// POST: nova transação
 export async function POST(req: Request) {
-  const user = await getSession();
-  if (!user) {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
-
   try {
-    const body: Omit<Transaction, 'id'> = await req.json();
-    const { type, description, category, date, paymentMethod, isRecurring } = body;
-    const amount = parseFloat(body.amount as any);
-    
-    if (!type || !amount || !description || !category || !date) {
-        return new NextResponse('Missing required fields', { status: 400 });
-    }
+    const user = await getSession();
+    if (!user) return new NextResponse('Unauthorized', { status: 401 });
 
-    const id = crypto.randomUUID();
+    const parsed = await parseBody(req, transactionSchema);
+    if ('error' in parsed) return parsed.error;
+    const t = parsed.data;
 
-    const { rows: newTransaction } = await db.query(
-      'INSERT INTO transactions (id, user_id, type, amount, description, category, date, payment_method, is_recurring) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *',
-      [id, user.id, type, amount, description, category, date, paymentMethod, isRecurring || false]
+    const { rows } = await db.query(
+      `INSERT INTO transactions (id, user_id, type, amount, description, category, date, payment_method, is_recurring)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, type, amount, description, category, date, payment_method, is_recurring`,
+      [crypto.randomUUID(), user.id, t.type, t.amount, t.description, t.category, t.date, t.paymentMethod ?? null, t.isRecurring]
     );
 
-    return NextResponse.json(newTransaction[0], { status: 201 });
+    return NextResponse.json(rows[0], { status: 201 });
   } catch (error) {
     console.error('[TRANSACTIONS_POST]', error);
     return new NextResponse('Internal Server Error', { status: 500 });

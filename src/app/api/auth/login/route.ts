@@ -1,59 +1,36 @@
-
-'use server';
-import { db } from '@/lib/db';
-import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import * as jose from 'jose';
+import bcrypt from 'bcryptjs';
+import { db } from '@/lib/db';
+import { createSession } from '@/lib/auth';
+import { clientIp, rateLimit } from '@/lib/rate-limit';
+import { loginSchema, parseBody } from '@/lib/validation';
 
-const secret = new TextEncoder().encode(process.env.JWT_SECRET || 'your-fallback-super-secret-key-that-is-at-least-32-chars-long');
-const issuer = 'urn:investimax:issuer';
-const audience = 'urn:investimax:audience';
+// Hash fictício: mantém o tempo de resposta igual quando o e-mail não existe.
+const DUMMY_HASH = '$2a$12$IJeOf/hxdTSilU2osI4kaebRxULNMfJQCCFwk1UMJz9RsQPfqZOyq';
 
 export async function POST(req: Request) {
+  if (!rateLimit(`login:${clientIp(req)}`, 10, 15 * 60 * 1000)) {
+    return new NextResponse('Muitas tentativas. Tente novamente em alguns minutos.', { status: 429 });
+  }
+
+  const parsed = await parseBody(req, loginSchema);
+  if ('error' in parsed) return parsed.error;
+  const { email, password } = parsed.data;
+
   try {
-    const { email, password } = await req.json();
+    const { rows } = await db.query(
+      'SELECT id, name, email, password_hash FROM users WHERE lower(email) = $1',
+      [email]
+    );
+    const user = rows[0];
+    const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
 
-    if (!email || !password) {
-      return new NextResponse('Missing fields', { status: 400 });
+    if (!user || !ok) {
+      return new NextResponse('E-mail ou senha inválidos', { status: 401 });
     }
 
-    const { rows: users } = await db.query('SELECT id, name, email, password_hash FROM users WHERE email = $1', [email]);
-    
-    if (users.length === 0) {
-      return new NextResponse('Invalid credentials', { status: 401 });
-    }
-
-    const user = users[0];
-
-    const isPasswordCorrect = await bcrypt.compare(password, user.password_hash);
-
-    if (!isPasswordCorrect) {
-      return new NextResponse('Invalid credentials', { status: 401 });
-    }
-    
-    const { password_hash, ...userWithoutPassword } = user;
-
-    // Create JWT
-    const token = await new jose.SignJWT({ email: user.email, name: user.name })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setSubject(user.id)
-      .setIssuedAt()
-      .setIssuer(issuer)
-      .setAudience(audience)
-      .setExpirationTime('2h')
-      .sign(secret);
-      
-    const cookieStore = await cookies();
-    cookieStore.set('session', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV !== 'development',
-        maxAge: 60 * 60 * 2, // 2 hours
-        path: '/',
-    });
-
-
-    return NextResponse.json(userWithoutPassword);
+    await createSession(user.id, user.password_hash);
+    return NextResponse.json({ id: user.id, name: user.name, email: user.email });
   } catch (error) {
     console.error('[LOGIN_POST]', error);
     return new NextResponse('Internal Server Error', { status: 500 });

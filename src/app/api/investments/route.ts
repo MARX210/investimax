@@ -1,18 +1,17 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/auth';
-import type { Investment } from '@/lib/types';
+import { investmentSchema, parseBody } from '@/lib/validation';
 
-// GET all investments for the logged-in user
+// GET: todos os investimentos do usuário logado
 export async function GET() {
-  const user = await getSession();
-  if (!user) {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
-
   try {
+    const user = await getSession();
+    if (!user) return new NextResponse('Unauthorized', { status: 401 });
+
     const { rows } = await db.query(
-      'SELECT * FROM investments WHERE user_id = $1 ORDER BY start_date DESC',
+      `SELECT id, type, amount, yield_rate, yield_period, start_date, maturity_date
+         FROM investments WHERE user_id = $1 ORDER BY start_date DESC`,
       [user.id]
     );
     return NextResponse.json(rows);
@@ -22,31 +21,24 @@ export async function GET() {
   }
 }
 
-// POST a new investment for the logged-in user
+// POST: novo investimento
 export async function POST(req: Request) {
-  const user = await getSession();
-  if (!user) {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
-
   try {
-    const body: Omit<Investment, 'id'> = await req.json();
-    const { type, startDate, yieldPeriod, maturityDate } = body;
-    const amount = parseFloat(body.amount as any);
-    const yieldRate = parseFloat(body.yieldRate as any);
-    
-    if (!type || isNaN(amount) || isNaN(yieldRate) || !startDate || !yieldPeriod) {
-        return new NextResponse('Missing required fields or invalid data', { status: 400 });
-    }
+    const user = await getSession();
+    if (!user) return new NextResponse('Unauthorized', { status: 401 });
 
-    const id = crypto.randomUUID();
+    const parsed = await parseBody(req, investmentSchema);
+    if ('error' in parsed) return parsed.error;
+    const inv = parsed.data;
 
-    const { rows: newInvestment } = await db.query(
-      'INSERT INTO investments (id, user_id, type, amount, yield_rate, yield_period, start_date, maturity_date) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *',
-      [id, user.id, type, amount, yieldRate, yieldPeriod, startDate, maturityDate || null]
+    const { rows } = await db.query(
+      `INSERT INTO investments (id, user_id, type, amount, yield_rate, yield_period, start_date, maturity_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, type, amount, yield_rate, yield_period, start_date, maturity_date`,
+      [crypto.randomUUID(), user.id, inv.type, inv.amount, inv.yieldRate, inv.yieldPeriod, inv.startDate, inv.maturityDate ?? null]
     );
 
-    return NextResponse.json(newInvestment[0], { status: 201 });
+    return NextResponse.json(rows[0], { status: 201 });
   } catch (error) {
     console.error('[INVESTMENTS_POST]', error);
     return new NextResponse('Internal Server Error', { status: 500 });
