@@ -28,14 +28,15 @@ import { Separator } from '@/components/ui/separator';
 
 const FormSchema = z.object({
   type: z.string().min(1, 'Selecione o tipo de ativo.'),
-  amount: z.coerce.number().positive('O valor deve ser positivo.'),
-  yieldRate: z.coerce.number().positive('A rentabilidade deve ser positiva.'),
+  amount: z.coerce.number<number>().positive('O valor deve ser positivo.'),
+  yieldRate: z.coerce.number<number>().positive('A rentabilidade deve ser positiva.'),
   yieldPeriod: z.enum(['annual', 'monthly']),
   startDate: z.date(),
   maturityDate: z.date().optional().nullable(),
 });
 
-export type InvestmentFormData = z.infer<typeof FormSchema>;
+export type InvestmentFormData = z.output<typeof FormSchema>;
+type FormInput = z.input<typeof FormSchema>;
 
 type InvestmentFormProps = {
   onSave: (data: InvestmentFormData) => void;
@@ -44,7 +45,7 @@ type InvestmentFormProps = {
 };
 
 export default function InvestmentForm({ onSave, onCancel, defaultValues }: InvestmentFormProps) {
-  const form = useForm<InvestmentFormData>({
+  const form = useForm<FormInput, unknown, InvestmentFormData>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       type: defaultValues?.type || '',

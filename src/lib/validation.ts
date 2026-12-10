@@ -2,14 +2,16 @@ import { z } from 'zod';
 import { NextResponse } from 'next/server';
 
 // Mensagens de erro em português para os casos genéricos do Zod.
-z.setErrorMap((issue, ctx) => {
-  const field = issue.path.join('.') || 'campo';
-  if (issue.code === z.ZodIssueCode.invalid_type) {
-    return { message: issue.received === 'undefined' ? `Campo obrigatório: ${field}` : `Tipo inválido: ${field}` };
-  }
-  if (issue.code === z.ZodIssueCode.invalid_enum_value) return { message: `Valor inválido: ${field}` };
-  if (issue.code === z.ZodIssueCode.invalid_string) return { message: `Formato inválido: ${field}` };
-  return { message: ctx.defaultError };
+z.config({
+  customError: (issue) => {
+    const field = issue.path?.join('.') || 'campo';
+    if (issue.code === 'invalid_type') {
+      return issue.input === undefined ? `Campo obrigatório: ${field}` : `Tipo inválido: ${field}`;
+    }
+    if (issue.code === 'invalid_value') return `Valor inválido: ${field}`;
+    if (issue.code === 'invalid_format') return `Formato inválido: ${field}`;
+    return undefined;
+  },
 });
 
 const isoDate = z
@@ -25,7 +27,7 @@ const money = z.coerce
 
 const emptyToUndefined = (v: unknown) => (v === '' || v === null ? undefined : v);
 
-export const emailSchema = z.string().trim().toLowerCase().email('E-mail inválido').max(254);
+export const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email('E-mail inválido'));
 
 // bcrypt só considera os primeiros 72 bytes.
 export const newPasswordSchema = z
@@ -53,6 +55,18 @@ export const deleteAccountSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+export const forgotPasswordSchema = z.object({ email: emailSchema });
+
+export const verifyResetCodeSchema = z.object({
+  email: emailSchema,
+  code: z.string().trim().regex(/^\d{6}$/, 'O código tem 6 números'),
+});
+
+export const resetPasswordSchema = z.object({
+  resetToken: z.string().min(1).max(2000),
+  newPassword: newPasswordSchema,
+});
+
 export const transactionSchema = z.object({
   type: z.enum(['income', 'expense']),
   amount: money,
@@ -75,13 +89,13 @@ export const investmentSchema = z.object({
   maturityDate: z.preprocess(emptyToUndefined, isoDate.optional()),
 });
 
-export const idSchema = z.string().uuid();
+export const idSchema = z.uuid();
 
 /** Lê o corpo JSON e valida. Retorna os dados ou uma resposta 400 pronta. */
-export async function parseBody<T extends z.ZodTypeAny>(
+export async function parseBody<T extends z.ZodType>(
   req: Request,
   schema: T
-): Promise<{ data: z.infer<T> } | { error: NextResponse }> {
+): Promise<{ data: z.output<T> } | { error: NextResponse }> {
   let json: unknown;
   try {
     json = await req.json();

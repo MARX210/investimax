@@ -61,7 +61,7 @@ export default function CategoryPieChart({ transactions }: CategoryPieChartProps
       </CardHeader>
       <CardContent className="flex-1 pb-0">
         <div className="flex flex-col items-center gap-4 sm:flex-row h-full">
-            <div className="h-48 w-full flex-1">
+            <div className="h-48 w-full shrink-0 sm:flex-1">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                     <Tooltip
@@ -80,7 +80,7 @@ export default function CategoryPieChart({ transactions }: CategoryPieChartProps
                     </PieChart>
                 </ResponsiveContainer>
             </div>
-            <div className="w-full flex-1 space-y-2 overflow-y-auto max-h-48 pr-2">
+            <div className="w-full sm:flex-1 space-y-2 overflow-y-auto max-h-48 pr-2 pb-4">
             {expenseData.map((entry, index) => {
               const Icon = getCategoryIcon(entry.name);
               const percentage = (entry.value / totalExpenses) * 100;

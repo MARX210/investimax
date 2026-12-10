@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 import { Eye, EyeOff } from 'lucide-react';
+import ForgotPassword from '@/components/auth/forgot-password';
 
 export default function LoginPage() {
   const [loginEmail, setLoginEmail] = useState('');
@@ -36,6 +37,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('login');
   const [isMounted, setIsMounted] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -93,9 +95,20 @@ export default function LoginPage() {
 
       <div className="z-10 w-full max-w-md animate-in fade-in slide-in-from-bottom-8 duration-1000">
         <div className="flex justify-center mb-8 drop-shadow-xl">
-          <Logo />
+          <Logo textClassName="text-foreground" />
         </div>
 
+        {showForgot ? (
+          <ForgotPassword
+            initialEmail={loginEmail}
+            onBack={(email) => {
+              if (email) setLoginEmail(email);
+              setLoginPassword('');
+              setActiveTab('login');
+              setShowForgot(false);
+            }}
+          />
+        ) : (
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-2 bg-background/50 backdrop-blur-md mb-4 border border-white/20">
             <TabsTrigger value="login" className="data-[state=active]:bg-primary data-[state=active]:text-white">Entrar</TabsTrigger>
@@ -144,6 +157,15 @@ export default function LoginPage() {
                         tabIndex={-1}
                       >
                         {showLoginPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setShowForgot(true)}
+                        className="py-1 text-sm font-semibold text-primary hover:underline"
+                      >
+                        Esqueci minha senha
                       </button>
                     </div>
                   </div>
@@ -228,8 +250,9 @@ export default function LoginPage() {
             </form>
           </TabsContent>
         </Tabs>
+        )}
 
-        <p className="text-center mt-8 text-white/60 text-sm">
+        <p className="text-center mt-8 text-foreground/60 text-sm">
           Sua segurança financeira é nossa prioridade.
         </p>
       </div>

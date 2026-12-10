@@ -46,3 +46,31 @@ export async function verifySessionToken(token: string): Promise<SessionClaims |
     return null;
   }
 }
+
+// ── Token de redefinição de senha (curto, só serve para a rota reset-password) ──
+const RESET_AUDIENCE = 'urn:investimax:password-reset';
+
+export async function signResetToken(userId: string, resetId: string): Promise<string> {
+  return new jose.SignJWT({ rid: resetId })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(userId)
+    .setIssuedAt()
+    .setIssuer(ISSUER)
+    .setAudience(RESET_AUDIENCE)
+    .setExpirationTime('15m')
+    .sign(getSecret());
+}
+
+export async function verifyResetToken(token: string): Promise<{ userId: string; resetId: string } | null> {
+  try {
+    const { payload } = await jose.jwtVerify(token, getSecret(), {
+      issuer: ISSUER,
+      audience: RESET_AUDIENCE,
+      algorithms: ['HS256'],
+    });
+    if (typeof payload.sub !== 'string' || typeof payload.rid !== 'string') return null;
+    return { userId: payload.sub, resetId: payload.rid };
+  } catch {
+    return null;
+  }
+}

@@ -120,7 +120,7 @@ export default function DashboardPage() {
 
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-5">
         <div className="lg:col-span-3 h-full">
-          <MonthlySummaryChart transactions={transactions} />
+          <MonthlySummaryChart transactions={transactions} year={selectedYear} />
         </div>
         <div className="lg:col-span-2 h-full">
           <CategoryPieChart transactions={filteredTransactions} />

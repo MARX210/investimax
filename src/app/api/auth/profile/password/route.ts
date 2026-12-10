@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { sendPasswordChangedEmail } from '@/lib/mailer';
 import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
 import { createSession, getSession } from '@/lib/auth';
@@ -30,6 +31,12 @@ export async function POST(req: Request) {
 
     // Sessões antigas (outros aparelhos) deixam de valer; esta recebe um token novo.
     await createSession(user.id, newHash);
+
+    after(() =>
+      sendPasswordChangedEmail(user.email, user.name).catch((error) =>
+        console.error('[PASSWORD_CHANGED_MAIL]', error)
+      )
+    );
 
     return NextResponse.json({ message: 'Password updated' });
   } catch (error) {

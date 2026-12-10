@@ -22,6 +22,7 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
+  runtime: 'nodejs',
   // Tudo, exceto login, API, arquivos do Next e arquivos estáticos.
   matcher: ['/((?!login|api|_next/static|_next/image|favicon.ico|.*\\.[\\w]+$).*)'],
 };

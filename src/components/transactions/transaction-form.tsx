@@ -29,17 +29,18 @@ import { CreditCard, CalendarDays, FileText, Banknote } from 'lucide-react';
 
 const FormSchema = z.object({
   type: z.enum(['income', 'expense']),
-  amount: z.coerce.number().positive('O valor deve ser positivo.'),
+  amount: z.coerce.number<number>().positive('O valor deve ser positivo.'),
   description: z.string().min(2, 'A descrição deve ter pelo menos 2 caracteres.'),
   date: z.date(),
   category: z.string().min(1, 'Selecione uma categoria.'),
   paymentMethod: z.enum(['credit', 'debit', 'pix', 'cash', 'other']).optional(),
   isRecurring: z.boolean().optional(),
-  installments: z.coerce.number().int().min(1).optional(),
-  currentInstallment: z.coerce.number().int().min(1).optional(),
+  installments: z.coerce.number<number>().int().min(1).optional(),
+  currentInstallment: z.coerce.number<number>().int().min(1).optional(),
 });
 
-export type TransactionFormData = z.infer<typeof FormSchema>;
+export type TransactionFormData = z.output<typeof FormSchema>;
+type FormInput = z.input<typeof FormSchema>;
 
 type TransactionFormProps = {
   onSave: (data: TransactionFormData) => void;
@@ -48,7 +49,7 @@ type TransactionFormProps = {
 };
 
 export default function TransactionForm({ onSave, onCancel, defaultValues }: TransactionFormProps) {
-  const form = useForm<TransactionFormData>({
+  const form = useForm<FormInput, unknown, TransactionFormData>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
       type: defaultValues?.type || 'expense',

@@ -13,6 +13,7 @@
 - **Análise de gastos com IA** — insights personalizados do mês gerados via Google Gemini (apenas totais agregados são enviados à IA)
 - **Gráficos e relatórios** — gráfico de barras mensal e pizza por categoria (Recharts)
 - **Autenticação segura** — senha com bcrypt, sessão JWT em cookie httpOnly, limite de tentativas e invalidação de sessões ao trocar a senha
+- **Esqueci minha senha** — código de 6 dígitos enviado por e-mail (Gmail SMTP), válido por 15 minutos
 - **Tema claro/escuro** — alternância de tema com `next-themes`
 - **Design responsivo** — interface mobile-first com sidebar recolhível
 
@@ -27,6 +28,7 @@
 |Estilização   |Tailwind CSS + shadcn/ui                                           |
 |Banco de dados|PostgreSQL (via `pg`)                                              |
 |Autenticação  |JWT (`jose`) + bcrypt                                              |
+|E-mail        |Nodemailer (Gmail SMTP com senha de app)                           |
 |IA            |Google Gemini via SDK [`@google/genai`](https://ai.google.dev/)     |
 |Gráficos      |Recharts                                                           |
 |Formulários   |React Hook Form + Zod                                              |
@@ -96,6 +98,8 @@ cp .env.example .env
 | `POSTGRES_URL` | Sim | Conexão com o PostgreSQL |
 | `JWT_SECRET` | Sim | Segredo das sessões, **mínimo 32 caracteres** (o app não inicia sessões sem ele) |
 | `GEMINI_API_KEY` | Para a IA | Chave do Google AI Studio |
+| `GMAIL_USER` | Para e-mails | Gmail que envia os códigos (pode ser o mesmo do PULSO) |
+| `GMAIL_APP_PASSWORD` | Para e-mails | Senha de app desse Gmail (não é a senha normal) |
 | `DATABASE_SSL` | Não | `disable` ou `no-verify`; vazio = SSL com verificação de certificado |
 | `GEMINI_MODEL` | Não | Modelo do Gemini (padrão `gemini-flash-latest`) |
 
@@ -124,6 +128,18 @@ A aplicação estará disponível em <http://localhost:9002>.
 ## 🤖 Análise com IA
 
 O card **Análise com IA** do painel gera dicas para o mês selecionado. A consulta é feita no servidor, só com os dados do usuário logado, e apenas totais por categoria e forma de pagamento são enviados ao Gemini (descrições não saem do servidor). Limite de 5 análises por hora por usuário.
+
+-----
+
+## ✉️ Recuperação de senha por e-mail
+
+1. Na tela de login, **Esqueci minha senha** → o usuário informa o e-mail e recebe um código de 6 dígitos (vale 15 minutos, 1 pedido por minuto).
+2. Ele digita o código (máximo de 5 tentativas) e cria a nova senha.
+3. Todas as sessões antigas são encerradas e chega um e-mail avisando que a senha mudou.
+
+O código é guardado só como HMAC no banco, e a resposta é a mesma exista ou não a conta (ninguém descobre quais e-mails estão cadastrados). A tabela `password_resets` é criada sozinha no primeiro uso.
+
+**Senha de app do Gmail:** na conta Google, ative a verificação em duas etapas → [Senhas de app](https://myaccount.google.com/apppasswords) → crie uma para "InvestiMax" e cole em `GMAIL_APP_PASSWORD`. Em ambiente local sem Gmail configurado, o código aparece no terminal.
 
 -----
 

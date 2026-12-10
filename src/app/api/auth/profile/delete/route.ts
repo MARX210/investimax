@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { db, withTransaction } from '@/lib/db';
 import { destroySession, getSession } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limit';
+import { ensureResetTable } from '@/lib/password-reset';
 import { deleteAccountSchema, parseBody } from '@/lib/validation';
 
 export async function DELETE(req: Request) {
@@ -22,10 +23,12 @@ export async function DELETE(req: Request) {
       return new NextResponse('Senha incorreta', { status: 400 });
     }
 
+    await ensureResetTable();
     // Tudo numa transação: se algo falhar, nenhum dado fica pela metade.
     await withTransaction(async (client) => {
       await client.query('DELETE FROM transactions WHERE user_id = $1', [user.id]);
       await client.query('DELETE FROM investments WHERE user_id = $1', [user.id]);
+      await client.query('DELETE FROM password_resets WHERE user_id = $1', [user.id]);
       await client.query('DELETE FROM users WHERE id = $1', [user.id]);
     });
 

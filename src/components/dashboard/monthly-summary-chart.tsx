@@ -4,23 +4,26 @@ import * as React from 'react';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { formatCurrency } from '@/lib/utils';
+import { ptBR } from 'date-fns/locale';
 import { eachMonthOfInterval, format, startOfYear, endOfYear, getMonth, getYear } from 'date-fns';
 import type { Transaction } from '@/lib/types';
 
 type MonthlySummaryChartProps = {
   transactions: Transaction[];
+  year?: number;
 };
 
 
-export default function MonthlySummaryChart({ transactions }: MonthlySummaryChartProps) {
+export default function MonthlySummaryChart({ transactions, year }: MonthlySummaryChartProps) {
   
   const chartData = React.useMemo(() => {
-    const now = new Date();
+    // Usa o ano escolhido no painel (antes ficava sempre no ano atual).
+    const now = new Date(year ?? new Date().getFullYear(), 0, 1);
     const yearStart = startOfYear(now);
     const yearEnd = endOfYear(now);
 
     const monthlyData = eachMonthOfInterval({ start: yearStart, end: yearEnd }).map(monthDate => ({
-      name: format(monthDate, 'MMM'),
+      name: format(monthDate, 'MMM', { locale: ptBR }).replace('.', ''),
       income: 0,
       expense: 0,
     }));
@@ -38,13 +41,13 @@ export default function MonthlySummaryChart({ transactions }: MonthlySummaryChar
     });
 
     return monthlyData;
-  }, [transactions]);
+  }, [transactions, year]);
 
   return (
     <Card className="h-full">
       <CardHeader>
         <CardTitle>Resumo Anual</CardTitle>
-        <CardDescription>Comparativo de receitas e despesas do ano.</CardDescription>
+        <CardDescription>Comparativo de receitas e despesas de {year ?? new Date().getFullYear()}.</CardDescription>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={250}>

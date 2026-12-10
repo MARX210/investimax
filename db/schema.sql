@@ -40,3 +40,15 @@ CREATE TABLE IF NOT EXISTS investments (
 );
 
 CREATE INDEX IF NOT EXISTS investments_user_start_idx ON investments (user_id, start_date DESC);
+
+-- Códigos de "esqueci minha senha" (o app também cria esta tabela sozinho no primeiro uso)
+CREATE TABLE IF NOT EXISTS password_resets (
+  id         UUID PRIMARY KEY,
+  user_id    UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash  TEXT        NOT NULL,
+  attempts   INTEGER     NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS password_resets_user_idx ON password_resets (user_id);
