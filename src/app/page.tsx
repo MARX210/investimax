@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getMonth, getYear, format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import BalanceCard from '@/components/dashboard/balance-card';
+import SpendingAnalysisCard from '@/components/ai/spending-analysis-card';
 
 const currentYear = new Date().getFullYear();
 const years = Array.from({ length: 10 }, (_, i) => currentYear - i);
@@ -126,8 +127,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="w-full">
-        <RecentTransactions transactions={filteredTransactions} />
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <RecentTransactions transactions={filteredTransactions} />
+        </div>
+        <SpendingAnalysisCard
+          month={selectedMonth}
+          year={selectedYear}
+          hasTransactions={filteredTransactions.length > 0}
+        />
       </div>
     </div>
   );

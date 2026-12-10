@@ -14,7 +14,7 @@ interface AuthContextType {
   register: (data: Omit<User, 'id'> & { password: string }) => Promise<boolean>;
   logout: () => void;
   updatePassword: (currentPassword: string, newPassword: string) => Promise<boolean>;
-  deleteAccount: () => Promise<boolean>;
+  deleteAccount: (password: string) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -34,7 +34,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       if (!response.ok) {
-        console.error('Login failed');
+        const message = response.status === 500
+          ? 'Erro no servidor. Tente novamente.'
+          : await response.text();
+        toast({ variant: 'destructive', title: 'Não foi possível entrar', description: message });
         return false;
       }
       
@@ -81,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   
   const logout = useCallback(async () => {
-    await fetch('/api/auth/logout');
+    await fetch('/api/auth/logout', { method: 'POST' });
     setUser(null);
     router.push('/login');
   }, [router]);
@@ -115,17 +118,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const deleteAccount = async (): Promise<boolean> => {
+  const deleteAccount = async (password: string): Promise<boolean> => {
     try {
       const response = await fetch('/api/auth/profile/delete', {
         method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
       });
 
       if (!response.ok) {
+        const message = response.status === 500
+          ? 'Não foi possível excluir sua conta no momento.'
+          : await response.text();
         toast({
           variant: 'destructive',
           title: 'Erro ao excluir conta',
-          description: 'Não foi possível excluir sua conta no momento.',
+          description: message,
         });
         return false;
       }

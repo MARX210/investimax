@@ -8,14 +8,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Sparkles, Bot, AlertTriangle } from 'lucide-react';
 import { getAIInsights } from '@/app/actions';
 import { Skeleton } from '../ui/skeleton';
-import type { Transaction } from '@/lib/types';
-
 type SpendingAnalysisCardProps = {
-  transactions: Transaction[];
+  month: number;
+  year: number;
+  hasTransactions: boolean;
 };
 
-
-export default function SpendingAnalysisCard({ transactions }: SpendingAnalysisCardProps) {
+export default function SpendingAnalysisCard({ month, year, hasTransactions }: SpendingAnalysisCardProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [insights, setInsights] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +26,11 @@ export default function SpendingAnalysisCard({ transactions }: SpendingAnalysisC
     setIsDialogOpen(true);
 
     startTransition(async () => {
-      const result = await getAIInsights(transactions);
+      const result = await getAIInsights(month, year);
       if (result.success) {
         setInsights(result.insights);
       } else {
-        setError(result.error || 'An unknown error occurred.');
+        setError(result.error || 'Ocorreu um erro inesperado.');
       }
     });
   };
@@ -55,7 +54,7 @@ export default function SpendingAnalysisCard({ transactions }: SpendingAnalysisC
             <p className="text-sm text-muted-foreground">
               Clique para gerar um relatório com insights e sugestões sobre suas finanças do mês.
             </p>
-          <Button onClick={handleGetInsights} disabled={isPending || transactions.length === 0}>
+          <Button onClick={handleGetInsights} disabled={isPending || !hasTransactions}>
             <Sparkles className="mr-2 h-4 w-4" />
             Gerar Insights
           </Button>
@@ -87,10 +86,8 @@ export default function SpendingAnalysisCard({ transactions }: SpendingAnalysisC
               </Alert>
             )}
             {insights && (
-              <div
-                className="prose prose-sm dark:prose-invert"
-                dangerouslySetInnerHTML={{ __html: insights.replace(/\n/g, '<br />') }}
-              />
+              // Texto puro: o React escapa tudo, então a resposta da IA não executa HTML/script.
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{insights}</p>
             )}
           </div>
         </DialogContent>

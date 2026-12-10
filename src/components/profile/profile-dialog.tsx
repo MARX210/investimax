@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
@@ -35,6 +36,7 @@ interface ProfileDialogProps {
 
 export default function ProfileDialog({ isOpen, setIsOpen }: ProfileDialogProps) {
   const { user, updatePassword, deleteAccount } = useAuth();
+  const { toast } = useToast();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -44,11 +46,25 @@ export default function ProfileDialog({ isOpen, setIsOpen }: ProfileDialogProps)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   
   const [isUpdating, setIsUpdating] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDeleteAccount = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (!deletePassword) return;
+    setIsDeleting(true);
+    const success = await deleteAccount(deletePassword);
+    setIsDeleting(false);
+    if (success) {
+      setDeletePassword('');
+      setIsOpen(false);
+    }
+  };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      alert('As novas senhas não coincidem!');
+      toast({ variant: 'destructive', title: 'As novas senhas não coincidem' });
       return;
     }
 
@@ -118,10 +134,24 @@ export default function ProfileDialog({ isOpen, setIsOpen }: ProfileDialogProps)
                       Esta ação não pode ser desfeita. Isso excluirá permanentemente sua conta e todos os dados associados.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
+                  <div className="space-y-2">
+                    <Label htmlFor="delete-password">Digite sua senha para confirmar</Label>
+                    <Input
+                      id="delete-password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={deletePassword}
+                      onChange={(e) => setDeletePassword(e.target.value)}
+                    />
+                  </div>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                    <AlertDialogAction onClick={deleteAccount} className="bg-red-600 hover:bg-red-700">
-                      Sim, excluir tudo
+                    <AlertDialogCancel onClick={() => setDeletePassword('')}>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={handleDeleteAccount}
+                      disabled={!deletePassword || isDeleting}
+                      className="bg-red-600 hover:bg-red-700"
+                    >
+                      {isDeleting ? 'Excluindo...' : 'Sim, excluir tudo'}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -160,6 +190,9 @@ export default function ProfileDialog({ isOpen, setIsOpen }: ProfileDialogProps)
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
+                    minLength={8}
+                    maxLength={72}
+                    autoComplete="new-password"
                     className="pr-10"
                   />
                   <button
