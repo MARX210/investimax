@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { q, ensureSchema, pool } from '@/lib/db';
-import { criarSessao, encerrarSessao, usuario } from '@/lib/auth';
+import { criarSessao, encerrarSessao, usuario, chave } from '@/lib/auth';
 import { ok, erro, origemOk, corpo, texto, emailOk } from '@/lib/http';
 import { emailAtivo, enviarCodigo } from '@/lib/email';
 
@@ -43,7 +43,8 @@ export async function POST(req, { params }) {
     const r = await q(
       `INSERT INTO users (id, name, email, password_hash, terms_accepted_at, email_opt_in) VALUES ($1,$2,$3,$4,now(),$5) RETURNING *`,
       [crypto.randomUUID(), nome, email, hash, b.optMail === true]);
-    await criarSessao(r.rows[0]);
+    try { await criarSessao(r.rows[0]); }
+    catch (e) { await q('DELETE FROM users WHERE id = $1', [r.rows[0].id]); throw e; } /* não deixa conta pela metade */
     return ok({ usuario: pub(r.rows[0]) });
   }
 
@@ -121,13 +122,13 @@ export async function POST(req, { params }) {
     if (!p || p.attempts >= 5) return erro('Código vencido. Peça outro.');
     if (p.code_hash !== hashCodigo(cod)) { await q('UPDATE password_resets SET attempts = attempts + 1 WHERE id = $1', [p.id]); return erro('Código errado.'); }
     const token = await new SignJWT({ r: p.id }).setProtectedHeader({ alg: 'HS256' }).setSubject(p.user_id).setExpirationTime('10m')
-      .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+      .sign(chave());
     return ok({ token });
   }
   if (acao === 'redefinir') {
     if (!senhaOk(b.nova)) return erro('A senha deve ter de 8 a 72 caracteres.');
     try {
-      const { payload } = await jwtVerify(String(b.token || ''), new TextEncoder().encode(process.env.JWT_SECRET), { algorithms: ['HS256'] });
+      const { payload } = await jwtVerify(String(b.token || ''), chave(), { algorithms: ['HS256'] });
       const del = await q('DELETE FROM password_resets WHERE id = $1 AND user_id = $2', [payload.r, payload.sub]);
       if (!del.rowCount) return erro('Esse código já foi usado. Peça outro.');
       await q('UPDATE users SET password_hash = $2, session_version = session_version + 1 WHERE id = $1', [payload.sub, await bcrypt.hash(b.nova, 10)]);
