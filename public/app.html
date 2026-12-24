@@ -130,6 +130,9 @@ input[type=date].in{display:flex;align-items:center;text-align:left;padding:0 10
 input[type=date].in::-webkit-date-and-time-value{text-align:left;margin:0}
 select.in{padding-right:36px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2393a59c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
 .sbox{overflow-x:hidden;overscroll-behavior:contain}
+.ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);width:44px;height:44px;margin-left:-22px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);box-shadow:0 8px 24px #000a;display:grid;place-items:center;color:var(--mute);z-index:8;opacity:0;pointer-events:none;transition:opacity .16s ease-out}
+.ptr.ok{color:var(--green)}.ptr.vai{opacity:1;color:var(--green)}.ptr.vai svg{animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 .pw{position:relative}.pw .in{padding-right:52px}
 .eye{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:var(--mute);display:grid;place-items:center;border-radius:12px}
 .eye:active:not(:disabled){transform:translateY(-50%) scale(.97)}.eye[aria-pressed=true]{color:var(--claro)}
@@ -741,6 +744,31 @@ $('sheet').addEventListener('click',e=>{if($('aOk')&&(e.target.id==='sheet'||e.t
   if(r.usuario){S.logged=true;S.user=r.usuario;await carregar();go('inicio');if(!r.usuario.termos)aceitarTermos()}
   else go('login');
  }catch(e){S.screen='login';render();toast('Sem conexão. Tente de novo.')}
+})();
+
+/* puxar para atualizar: o iPhone não oferece isso quando o site é aberto pelo ícone da tela de início.
+   No Safari e no Android o navegador já faz sozinho, então aqui só liga no app instalado do iPhone */
+if(navigator.standalone===true)(()=>{
+ const LIM=90,el=document.createElement('div');el.className='ptr';el.setAttribute('role','status');
+ el.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>';
+ document.body.appendChild(el);const ic=el.firstChild;
+ let y0=null,x0=0,d=0,ocupado=false,versao=null;
+ const etag=()=>fetch('/',{method:'HEAD',cache:'no-store'}).then(r=>r.ok?r.headers.get('etag'):null).catch(()=>null);
+ etag().then(v=>versao=v);
+ const limpa=()=>{y0=null;d=0;el.classList.remove('ok','vai');el.style.opacity='';ic.style.transform='';el.removeAttribute('aria-label')};
+ addEventListener('touchstart',e=>{if(ocupado)return;y0=null;if(e.touches.length===1&&scrollY<=0&&!e.target.closest('.sheet,.cookie,.nav')){y0=e.touches[0].clientY;x0=e.touches[0].clientX}},{passive:true});
+ addEventListener('touchmove',e=>{if(ocupado||y0===null)return;
+  if(e.touches.length>1||scrollY>0)return limpa();
+  const dy=e.touches[0].clientY-y0,dx=Math.abs(e.touches[0].clientX-x0);
+  if(dx>12&&dx>dy)return limpa();
+  d=Math.max(0,dy);const p=Math.min(1,d/LIM);el.style.opacity=d>12?p:0;ic.style.transform=`rotate(${p*270}deg)`;el.classList.toggle('ok',d>=LIM)},{passive:true});
+ addEventListener('touchcancel',()=>{if(!ocupado)limpa()});
+ addEventListener('touchend',async()=>{if(ocupado||y0===null)return;if(d<LIM)return limpa();
+  ocupado=true;y0=null;el.style.opacity='';ic.style.transform='';el.classList.add('vai');el.setAttribute('aria-label','Atualizando');
+  try{const [nova]=await Promise.all([etag(),S.logged?carregar():null,new Promise(r=>setTimeout(r,600))]);
+   if(!S.logged||(versao&&nova&&nova!==versao))return location.reload()}
+  catch(e){toast(e.message)}
+  ocupado=false;limpa()});
 })();
 }
 </script>
